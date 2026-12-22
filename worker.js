@@ -113,8 +113,19 @@ function toMeta(video) {
   return meta;
 }
 
-async function handleCatalog(url) {
-  const query = cleanText(url.searchParams.get("search"), 120);
+async function handleCatalog(url, path) {
+  // Nuvio sends catalog extras in the path:
+  // /catalog/movie/dailymotion-search/search=Some%20Title.json
+  // Keep query-string support too, for manual testing and older clients.
+  let pathSearch = "";
+  const extraMatch = path.match(/^\/catalog\/movie\/dailymotion-search\/(.+)\.json$/);
+  if (extraMatch) {
+    const extra = decodeURIComponent(extraMatch[1]);
+    const searchPart = extra.split("&").find((part) => part.startsWith("search="));
+    if (searchPart) pathSearch = searchPart.slice("search=".length);
+  }
+
+  const query = cleanText(url.searchParams.get("search") || pathSearch, 120);
   if (!query) return json({ metas: [] });
 
   const videos = await searchVideos(query);
@@ -164,8 +175,11 @@ export default {
 
     try {
       if (path === "/manifest.json") return json(MANIFEST);
-      if (path === "/catalog/movie/dailymotion-search.json") {
-        return await handleCatalog(url);
+      if (
+        path === "/catalog/movie/dailymotion-search.json" ||
+        /^\/catalog\/movie\/dailymotion-search\/.+\.json$/.test(path)
+      ) {
+        return await handleCatalog(url, path);
       }
 
       const metaMatch = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
