@@ -1,90 +1,74 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.1.0";
+const ADDON_VERSION = "0.2.0";
 const API_BASE = "https://api.dailymotion.com";
-
 const MANIFEST = {
-  id: ADDON_ID,
-  version: ADDON_VERSION,
-  name: "Dailymotion Search",
-  description: "Search public Dailymotion videos. Playback currently opens the official Dailymotion page.",
-  resources: ["catalog", "meta", "stream"],
-  types: ["movie"],
-  idPrefixes: ["dm_"],
-  catalogs: [
-    {
-      type: "movie",
-      id: "dailymotion-search",
-      name: "Dailymotion",
-      extra: [{ name: "search", isRequired: true }]
-    }
-  ],
-  behaviorHints: {
-    configurable: false,
-    configurationRequired: false
-  }
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion Search",
+  description: "Search public Dailymotion videos with episode matching and cleaner ordering. Playback opens the official Dailymotion page.",
+  resources: ["catalog", "meta", "stream"], types: ["movie"], idPrefixes: ["dm_"],
+  catalogs: [{ type: "movie", id: "dailymotion-search", name: "Dailymotion", extra: [{ name: "search", isRequired: true }] }],
+  behaviorHints: { configurable: false, configurationRequired: false }
 };
+const NON_EPISODE_TERMS = /\\b(trailer|teaser|promo|preview|official clip|music video|behind the scenes|interview|recap|review|reaction|making of)\\b/i;
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET, OPTIONS",
-      "access-control-allow-headers": "Content-Type"
-    }
-  });
+  return new Response(JSON.stringify(data), { status, headers: {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "Content-Type"
+  }});
 }
-
 function cleanText(value, maxLength = 500) {
-  if (typeof value !== "string") return "";
-  return value.trim().slice(0, maxLength);
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
-
 function videoIdFromMetaId(id) {
   if (typeof id !== "string" || !id.startsWith("dm_")) return null;
-  const videoId = id.slice(3);
-  return /^[a-zA-Z0-9]+$/.test(videoId) ? videoId : null;
+  const value = id.slice(3);
+  return /^[a-zA-Z0-9]+$/.test(value) ? value : null;
 }
-
 function durationLabel(seconds) {
   const value = Number(seconds);
   if (!Number.isFinite(value) || value <= 0) return "";
-  const mins = Math.floor(value / 60);
-  const secs = Math.floor(value % 60);
-  return mins + ":" + String(secs).padStart(2, "0");
+  return Math.floor(value / 60) + ":" + String(Math.floor(value % 60)).padStart(2, "0");
 }
-
-async function getVideo(videoId) {
-  const fields = "id,title,thumbnail_url,duration,owner.screenname,views_total,description";
-  const url = new URL(API_BASE + "/video/" + encodeURIComponent(videoId));
-  url.searchParams.set("fields", fields);
-
-  const response = await fetch(url.toString(), {
-    headers: { "accept": "application/json" }
-  });
+function normalizeTitle(value) {
+  return cleanText(value, 300).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+}
+function parseEpisode(value) {
+  const match = cleanText(value, 300).match(/\\bS(\\d{1,2})\\s*E(\\d{1,3})\\b/i)
+    || cleanText(value, 300).match(/\\b(\\d{1,2})x(\\d{1,3})\\b/i);
+  return match ? { season: Number(match[1]), episode: Number(match[2]) } : null;
+}
+function searchRelevance(title, query) {
+  const t = normalizeTitle(title), q = normalizeTitle(query);
+  if (!t || !q) return 0;
+  const at = t.indexOf(q);
+  if (at === 0) return 100;
+  if (at > 0) return 80;
+  const words = q.split(" ").filter(Boolean);
+  if (words.length === 1) return t.split(" ").includes(words[0]) ? 50 : 0;
+  const titleWords = new Set(t.split(" "));
+  const ratio = words.filter((word) => titleWords.has(word)).length / words.length;
+  return ratio >= 0.75 ? Math.round(ratio * 40) : 0;
+}
+async function getVideo(id) {
+  const url = new URL(API_BASE + "/video/" + encodeURIComponent(id));
+  url.searchParams.set("fields", "id,title,thumbnail_url,duration,owner.screenname,views_total,description");
+  const response = await fetch(url, { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error("Dailymotion video lookup returned HTTP " + response.status);
   return response.json();
 }
-
 async function searchVideos(query) {
   const url = new URL(API_BASE + "/videos");
   url.searchParams.set("search", query);
   url.searchParams.set("limit", "30");
   url.searchParams.set("page", "1");
-  url.searchParams.set(
-    "fields",
-    "id,title,thumbnail_url,duration,owner.screenname,views_total,description"
-  );
-
-  const response = await fetch(url.toString(), {
-    headers: { "accept": "application/json" }
-  });
+  url.searchParams.set("fields", "id,title,thumbnail_url,duration,owner.screenname,views_total,description");
+  const response = await fetch(url, { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error("Dailymotion search returned HTTP " + response.status);
   const data = await response.json();
   return Array.isArray(data.list) ? data.list : [];
 }
-
 function toMeta(video) {
   if (!video || !video.id) return null;
   const title = cleanText(video.title, 180) || "Dailymotion video";
@@ -92,117 +76,102 @@ function toMeta(video) {
   const description = cleanText(video.description, 1000);
   const duration = durationLabel(video.duration);
   const views = Number(video.views_total);
-
   const meta = {
-    id: "dm_" + video.id,
-    type: "movie",
-    name: title,
-    description,
+    id: "dm_" + video.id, type: "movie", name: title, description,
     poster: typeof video.thumbnail_url === "string" ? video.thumbnail_url : undefined,
     posterShape: "landscape",
     website: "https://www.dailymotion.com/video/" + encodeURIComponent(video.id)
   };
-
   const details = [];
   if (uploader) details.push("Uploader: " + uploader);
   if (duration) details.push("Duration: " + duration);
-  if (Number.isFinite(views) && views >= 0) {
-    details.push("Views: " + views.toLocaleString("en"));
-  }
-  if (details.length) meta.description = [description, details.join(" • ")].filter(Boolean).join("\n\n");
+  if (Number.isFinite(views) && views >= 0) details.push("Views: " + views.toLocaleString("en"));
+  if (details.length) meta.description = [description, details.join(" • ")].filter(Boolean).join("\\n\\n");
   return meta;
 }
+function rankSearchResults(videos, query) {
+  const requestedEpisode = parseEpisode(query);
+  const items = videos.map((video) => {
+    const title = cleanText(video && video.title, 180);
+    const episode = parseEpisode(title);
+    const views = Number(video && video.views_total);
+    return {
+      video, title, episode, relevance: searchRelevance(title, query),
+      uploader: cleanText(video && video["owner.screenname"], 100) || "Unknown uploader",
+      views: Number.isFinite(views) ? views : 0,
+      filtered: NON_EPISODE_TERMS.test(title)
+    };
+  }).filter((item) => item.relevance > 0 && !item.filtered)
+    .filter((item) => !requestedEpisode || (item.episode &&
+      item.episode.season === requestedEpisode.season &&
+      item.episode.episode === requestedEpisode.episode));
 
-async function handleCatalog(url, path) {
-  // Nuvio sends catalog extras in the path:
-  // /catalog/movie/dailymotion-search/search=Some%20Title.json
-  // Keep query-string support too, for manual testing and older clients.
-  let pathSearch = "";
-  const extraMatch = path.match(/^\/catalog\/movie\/dailymotion-search\/(.+)\.json$/);
-  if (extraMatch) {
-    const extra = decodeURIComponent(extraMatch[1]);
-    const searchPart = extra.split("&").find((part) => part.startsWith("search="));
-    if (searchPart) pathSearch = searchPart.slice("search=".length);
+  // Keep each uploader's episode run together; rank uploaders by how many
+  // matching episodes they contributed, then order episodes numerically.
+  const uploaderCounts = new Map();
+  for (const item of items) if (item.episode) {
+    uploaderCounts.set(item.uploader, (uploaderCounts.get(item.uploader) || 0) + 1);
   }
-
+  items.sort((a, b) => {
+    if (!!a.episode !== !!b.episode) return a.episode ? -1 : 1;
+    if (a.episode && b.episode) {
+      const group = (uploaderCounts.get(b.uploader) || 0) - (uploaderCounts.get(a.uploader) || 0);
+      if (group) return group;
+      const uploader = a.uploader.localeCompare(b.uploader);
+      if (uploader) return uploader;
+      return a.episode.season - b.episode.season ||
+        a.episode.episode - b.episode.episode || b.views - a.views;
+    }
+    return b.relevance - a.relevance || b.views - a.views || a.title.localeCompare(b.title);
+  });
+  return items.map((item) => item.video);
+}
+async function handleCatalog(url, path) {
+  let pathSearch = "";
+  const match = path.match(/^\\/catalog\\/movie\\/dailymotion-search\\/(.+)\\.json$/);
+  if (match) {
+    const extra = decodeURIComponent(match[1]);
+    const part = extra.split("&").find((value) => value.startsWith("search="));
+    if (part) pathSearch = part.slice(7);
+  }
   const query = cleanText(url.searchParams.get("search") || pathSearch, 120);
   if (!query) return json({ metas: [] });
-
-  const videos = await searchVideos(query);
-  const metas = videos.map(toMeta).filter(Boolean);
+  const metas = rankSearchResults(await searchVideos(query), query).map(toMeta).filter(Boolean);
   return json({ metas });
 }
-
 async function handleMeta(id) {
   const videoId = videoIdFromMetaId(id);
   if (!videoId) return json({ meta: null }, 400);
-
-  const video = await getVideo(videoId);
-  const meta = toMeta(video);
-  return json({ meta });
+  return json({ meta: toMeta(await getVideo(videoId)) });
 }
-
 function handleStream(id) {
   const videoId = videoIdFromMetaId(id);
   if (!videoId) return json({ streams: [] }, 400);
-
-  const pageUrl = "https://www.dailymotion.com/video/" + encodeURIComponent(videoId);
-  return json({
-    streams: [{
-      name: "Dailymotion",
-      title: "Open official Dailymotion page",
-      externalUrl: pageUrl
-    }]
-  });
+  return json({ streams: [{ name: "Dailymotion", title: "Open official Dailymotion page",
+    externalUrl: "https://www.dailymotion.com/video/" + encodeURIComponent(videoId) }] });
 }
-
 export default {
   async fetch(request) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, {
-        headers: {
-          "access-control-allow-origin": "*",
-          "access-control-allow-methods": "GET, OPTIONS",
-          "access-control-allow-headers": "Content-Type"
-        }
-      });
-    }
-
+    if (request.method === "OPTIONS") return new Response(null, { headers: {
+      "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "Content-Type"
+    }});
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, "");
-
+    const url = new URL(request.url), path = url.pathname.replace(/\\/+$/, "");
     try {
       if (path === "/manifest.json") return json(MANIFEST);
-      if (
-        path === "/catalog/movie/dailymotion-search.json" ||
-        /^\/catalog\/movie\/dailymotion-search\/.+\.json$/.test(path)
-      ) {
-        return await handleCatalog(url, path);
-      }
-
-      const metaMatch = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
-      if (metaMatch) return await handleMeta(metaMatch[1]);
-
-      const streamMatch = path.match(/^\/stream\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
-      if (streamMatch) return handleStream(streamMatch[1]);
-
-      if (path === "/" || path === "") {
-        return json({
-          name: "Dailymotion Search",
-          version: ADDON_VERSION,
-          status: "running",
-          manifest: new URL("/manifest.json", url.origin).toString()
-        });
-      }
-
+      if (path === "/catalog/movie/dailymotion-search.json" ||
+          /^\\/catalog\\/movie\\/dailymotion-search\\/.+\\.json$/.test(path)) return await handleCatalog(url, path);
+      const meta = path.match(/^\\/meta\\/movie\\/(dm_[a-zA-Z0-9]+)\\.json$/);
+      if (meta) return await handleMeta(meta[1]);
+      const stream = path.match(/^\\/stream\\/movie\\/(dm_[a-zA-Z0-9]+)\\.json$/);
+      if (stream) return handleStream(stream[1]);
+      if (path === "/" || path === "") return json({ name: "Dailymotion Search", version: ADDON_VERSION,
+        status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
     } catch (error) {
-      return json({
-        error: "Dailymotion request failed",
-        detail: cleanText(error && error.message ? error.message : "Unknown error", 300)
-      }, 502);
+      return json({ error: "Dailymotion request failed",
+        detail: cleanText(error && error.message ? error.message : "Unknown error", 300) }, 502);
     }
   }
 };
