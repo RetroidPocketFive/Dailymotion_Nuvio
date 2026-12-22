@@ -44,7 +44,7 @@ function searchRelevance(title, query) {
   if (!t || !q) return 0;
   const at = t.indexOf(q);
   if (at === 0) return 100;
-  if (at > 0) return 80;
+  if (at > 0) return parseEpisode(title) ? 80 : 0;
   const words = q.split(" ").filter(Boolean);
   if (words.length === 1) return t.split(" ").includes(words[0]) ? 50 : 0;
   const titleWords = new Set(t.split(" "));
