@@ -1,5 +1,5 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.4";
+const ADDON_VERSION = "0.3.5";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
   id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave",
@@ -176,7 +176,49 @@ function parsePlayerStreamId(type, rawId) {
   }
   return null;
 }
-function handleStream(type, rawId) {
+const tmdbLookupCache = new Map();
+
+async function resolveTmdbIdFromImdb(imdbId, type) {
+  if (!/^tt\\d{7,10}$/.test(imdbId)) return null;
+  const cacheKey = type + ":" + imdbId;
+  if (tmdbLookupCache.has(cacheKey)) return tmdbLookupCache.get(cacheKey);
+  const property = type === "movie" ? "P4947" : "P4983";
+  const query = 'SELECT ?tmdbId WHERE { ?item wdt:P345 "' + imdbId + '" . ?item wdt:' + property + ' ?tmdbId . } LIMIT 1';
+  const endpoint = new URL("https://query.wikidata.org/sparql");
+  endpoint.searchParams.set("query", query);
+  endpoint.searchParams.set("format", "json");
+  try {
+    const response = await fetch(endpoint, {
+      headers: { accept: "application/sparql-results+json", "user-agent": "DailymotionNuvioAddon/0.3.5" },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const value = data && data.results && data.results.bindings &&
+      data.results.bindings[0] && data.results.bindings[0].tmdbId &&
+      data.results.bindings[0].tmdbId.value;
+    const tmdbId = typeof value === "string" && /^\\d+$/.test(value) ? value : null;
+    tmdbLookupCache.set(cacheKey, tmdbId);
+    return tmdbId;
+  } catch {
+    return null;
+  }
+}
+
+async function handleEmbedWaveRedirect(type, rawId, season, episode) {
+  const imdbId = decodePathId(rawId);
+  if (!/^tt\\d{7,10}$/.test(imdbId)) return new Response("Invalid IMDb ID", { status: 400 });
+  const tmdbId = await resolveTmdbIdFromImdb(imdbId, type);
+  if (!tmdbId) return new Response("Could not resolve this IMDb ID to a TMDB ID. Try the TMDB version of this title.", {
+    status: 404, headers: { "content-type": "text/plain; charset=utf-8" }
+  });
+  const path = type === "movie"
+    ? "/embed/movie/" + tmdbId
+    : "/embed/tv/" + tmdbId + "/" + season + "/" + episode;
+  return new Response(null, { status: 302, headers: { location: "https://embedwave.cc" + path } });
+}
+
+function handleStream(type, rawId, origin) {
   const id = decodePathId(rawId);
   if (type === "movie" && id.startsWith("dm_")) {
     const videoId = videoIdFromMetaId(id);
@@ -202,17 +244,20 @@ function handleStream(type, rawId) {
     externalUrl: "https://bingeapi.st" + bingePath
   });
 
-  // EmbedWave documents TMDB IDs only for movies and TV episodes.
-  if (player.tmdbId) {
-    const embedWavePath = type === "movie"
+  // EmbedWave accepts TMDB IDs. For IMDb IDs, use an isolated Worker redirect
+  // that resolves the ID only when the user opens the EmbedWave source.
+  const embedWavePath = player.tmdbId
+    ? (type === "movie"
       ? "/embed/movie/" + player.tmdbId
-      : "/embed/tv/" + player.tmdbId + "/" + player.season + "/" + player.episode;
-    streams.push({
-      name: "EmbedWave",
-      title: type === "movie" ? "Open EmbedWave player" : "Open EmbedWave episode player",
-      externalUrl: "https://embedwave.cc" + embedWavePath
-    });
-  }
+      : "/embed/tv/" + player.tmdbId + "/" + player.season + "/" + player.episode)
+    : (type === "movie"
+      ? "/embedwave/movie/" + player.playerId
+      : "/embedwave/series/" + player.playerId + "/" + player.season + "/" + player.episode);
+  streams.push({
+    name: "EmbedWave",
+    title: type === "movie" ? "Open EmbedWave player" : "Open EmbedWave episode player",
+    externalUrl: player.tmdbId ? "https://embedwave.cc" + embedWavePath : origin + embedWavePath
+  });
 
   // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
@@ -240,7 +285,11 @@ export default {
       const meta = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
-      if (stream) return handleStream(stream[1], stream[2]);
+      const embedWaveMovie = path.match(/^\\/embedwave\\/movie\\/(tt\\d{7,10})$/);
+      if (embedWaveMovie) return await handleEmbedWaveRedirect("movie", embedWaveMovie[1]);
+      const embedWaveSeries = path.match(/^\\/embedwave\\/series\\/(tt\\d{7,10})\\/(\\d+)\\/(\\d+)$/);
+      if (embedWaveSeries) return await handleEmbedWaveRedirect("series", embedWaveSeries[1], embedWaveSeries[2], embedWaveSeries[3]);
+      if (stream) return handleStream(stream[1], stream[2], url.origin);
       if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
