@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.7";
+const ADDON_VERSION = "0.3.8";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa",
-  description: "Search Dailymotion videos and offer Videasy.ws, BingeAPI, EmbedWave and Nexa player links for Nuvio titles.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx",
+  description: "Search Dailymotion videos and offer Videasy.ws, BingeAPI, EmbedWave, Nexa and Watched.cx player links for Nuvio titles.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -273,6 +273,16 @@ function handleStream(type, rawId, origin) {
     title: type === "movie" ? "Open EmbedWave player" : "Open EmbedWave episode player",
     externalUrl: player.tmdbId ? "https://embedwave.cc" + embedWavePath : origin + embedWavePath
   });
+
+  // Watched.cx movie page pattern verified from its public movie URL.
+  // Only add this for TMDB IDs; the movie route is verified, TV route is not.
+  if (type === "movie" && player.tmdbId) {
+    streams.push({
+      name: "Watched.cx",
+      title: "Open Watched.cx movie page",
+      externalUrl: "https://watched.cx/movie/" + player.tmdbId
+    });
+  }
 
   // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
