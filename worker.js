@@ -1,5 +1,5 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.6";
+const ADDON_VERSION = "0.3.7";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
   id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa",
@@ -244,18 +244,20 @@ function handleStream(type, rawId, origin) {
     externalUrl: "https://bingeapi.st" + bingePath
   });
 
-  // Nexa uses TMDB-based watch routes for movies and TV episodes.
-  // Keep this source isolated: only add it when Nuvio supplies a TMDB ID.
-  if (player.tmdbId) {
-    const nexaPath = type === "movie"
+  // Nexa requires TMDB IDs. Resolve IMDb-only IDs through the isolated
+  // Worker redirect so the Nexa source is still listed in Nuvio.
+  const nexaPath = player.tmdbId
+    ? (type === "movie"
       ? "/watch/tmdb-movie/" + player.tmdbId
-      : "/watch/tmdb-tv/" + player.tmdbId + "/s" + player.season + "-e" + player.episode;
-    streams.push({
-      name: "Nexa",
-      title: type === "movie" ? "Open Nexa player" : "Open Nexa episode player",
-      externalUrl: "https://nexa.mov" + nexaPath
-    });
-  }
+      : "/watch/tmdb-tv/" + player.tmdbId + "/s" + player.season + "-e" + player.episode)
+    : (type === "movie"
+      ? "/nexa/movie/" + player.playerId
+      : "/nexa/series/" + player.playerId + "/" + player.season + "/" + player.episode);
+  streams.push({
+    name: "Nexa",
+    title: type === "movie" ? "Open Nexa player" : "Open Nexa episode player",
+    externalUrl: player.tmdbId ? "https://nexa.mov" + nexaPath : origin + nexaPath
+  });
 
   // EmbedWave accepts TMDB IDs. For IMDb IDs, use an isolated Worker redirect
   // that resolves the ID only when the user opens the EmbedWave source.
@@ -302,6 +304,18 @@ export default {
       if (embedWaveMovie) return await handleEmbedWaveRedirect("movie", embedWaveMovie[1]);
       const embedWaveSeries = path.match(/^\/embedwave\/series\/(tt\d{7,10})\/(\d+)\/(\d+)$/);
       if (embedWaveSeries) return await handleEmbedWaveRedirect("series", embedWaveSeries[1], embedWaveSeries[2], embedWaveSeries[3]);
+      const nexaMovie = path.match(/^\/nexa\/movie\/(tt\d{7,10})$/);
+      if (nexaMovie) {
+        const tmdbId = await resolveTmdbIdFromImdb(nexaMovie[1], "movie");
+        if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for Nexa.", { status: 404 });
+        return Response.redirect("https://nexa.mov/watch/tmdb-movie/" + tmdbId, 302);
+      }
+      const nexaSeries = path.match(/^\/nexa\/series\/(tt\d{7,10})\/(\d+)\/(\d+)$/);
+      if (nexaSeries) {
+        const tmdbId = await resolveTmdbIdFromImdb(nexaSeries[1], "series");
+        if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB TV ID for Nexa.", { status: 404 });
+        return Response.redirect("https://nexa.mov/watch/tmdb-tv/" + tmdbId + "/s" + nexaSeries[2] + "-e" + nexaSeries[3], 302);
+      }
       if (stream) return handleStream(stream[1], stream[2], url.origin);
       if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
