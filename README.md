@@ -16,9 +16,9 @@ An independent Nuvio add-on that keeps the Dailymotion search catalogue and adds
 | Provider | Movie | TV episode |
 | --- | --- | --- |
 | Videasy.org | `https://player.videasy.org/movie/{TMDB_ID}` | Not added; no verified TV URL format |
-| Videasy.ws | `https://player.videasy.ws/embed/movie/{TMDB_ID}` | `https://player.videasy.ws/embed/tv/{TMDB_ID}/{SEASON}/{EPISODE}` |
+| Videasy.ws | `https://player.videasy.ws/embed/movie/{ID}` | `https://player.videasy.ws/embed/tv/{ID}/{SEASON}/{EPISODE}` |
 
-The Videasy.org movie path follows the embed example supplied for this project. The Videasy.ws paths follow its published documentation. These are external player pages, not direct video streams.
+The Videasy.org movie path follows the embed example supplied for this project and is emitted when Nuvio supplies a TMDB ID. Videasy.ws documents TMDB IDs and says IMDb IDs also work in the same URL patterns, so the .ws option can also be emitted for IMDb-based Nuvio IDs. These are external player pages, not direct video streams.
 
 ## Add-on endpoints
 
@@ -41,9 +41,9 @@ Nuvio URL-encodes colons in IDs; the Worker decodes them before parsing.
 
 ## Nuvio ID requirements
 
-Nuvio's add-on protocol sends the media ID in the stream request. This version handles TMDB IDs in the form `tmdb:12345` for movies and `tmdb:12345:1:2` for a series episode.
+Nuvio's add-on protocol sends the media ID in the stream request. This version handles TMDB IDs in the form `tmdb:12345` for movies and `tmdb:12345:1:2` for a series episode. It also passes IMDb IDs such as `tt0068646` directly to Videasy.ws, which documents support for IMDb IDs. Videasy.org is only emitted when the request contains a TMDB ID.
 
-If the title is requested using only an IMDb ID such as `tt0068646`, this version does not yet convert that IMDb ID to a TMDB ID. The add-on cannot read Nuvio's private metadata cache or reuse its configured TMDB API key.
+The add-on does not convert IMDb IDs to TMDB IDs and cannot read Nuvio's private metadata cache or reuse its configured TMDB API key.
 
 ## Testing
 
