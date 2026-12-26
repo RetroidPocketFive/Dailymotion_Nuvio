@@ -1,13 +1,13 @@
-# Dailymotion + Videasy Nuvio Add-on
+# Dailymotion + Videasy.ws Nuvio Add-on
 
 An independent Nuvio add-on that keeps the Dailymotion search catalogue and adds Videasy player choices for titles whose Nuvio stream request includes a TMDB ID.
 
 ## Current milestone
 
-**Version 0.3.0 – Dailymotion + Videasy player links**
+**Version 0.3.1 – Dailymotion + Videasy.ws player links**
 
 - Dailymotion catalogue search, metadata and official-page fallback remain available.
-- For TMDB movie IDs, the add-on returns separate Videasy.org and Videasy.ws player choices.
+- For TMDB and IMDb movie IDs, the add-on returns a Videasy.ws player choice.
 - For TMDB series episode IDs, the add-on returns the documented Videasy.ws episode player choice.
 - The add-on does not extract direct media files, bypass DRM, or defeat access controls.
 
@@ -18,7 +18,7 @@ An independent Nuvio add-on that keeps the Dailymotion search catalogue and adds
 | Videasy.org | `https://player.videasy.org/movie/{TMDB_ID}` | Not added; no verified TV URL format |
 | Videasy.ws | `https://player.videasy.ws/embed/movie/{ID}` | `https://player.videasy.ws/embed/tv/{ID}/{SEASON}/{EPISODE}` |
 
-The Videasy.org movie path follows the embed example supplied for this project and is emitted when Nuvio supplies a TMDB ID. Videasy.ws documents TMDB IDs and says IMDb IDs also work in the same URL patterns, so the .ws option can also be emitted for IMDb-based Nuvio IDs. These are external player pages, not direct video streams.
+Videasy.ws documents TMDB IDs and says IMDb IDs also work in the same URL patterns. These are external player pages, not direct video streams.
 
 ## Add-on endpoints
 
@@ -41,7 +41,7 @@ Nuvio URL-encodes colons in IDs; the Worker decodes them before parsing.
 
 ## Nuvio ID requirements
 
-Nuvio's add-on protocol sends the media ID in the stream request. This version handles TMDB IDs in the form `tmdb:12345` for movies and `tmdb:12345:1:2` for a series episode. It also passes IMDb IDs such as `tt0068646` directly to Videasy.ws, which documents support for IMDb IDs. Videasy.org is only emitted when the request contains a TMDB ID.
+Nuvio's add-on protocol sends the media ID in the stream request. This version handles TMDB IDs in the form `tmdb:12345` for movies and `tmdb:12345:1:2` for a series episode. It also passes IMDb IDs such as `tt0068646` directly to Videasy.ws, which documents support for IMDb IDs. 
 
 The add-on does not convert IMDb IDs to TMDB IDs and cannot read Nuvio's private metadata cache or reuse its configured TMDB API key.
 
@@ -49,7 +49,7 @@ The add-on does not convert IMDb IDs to TMDB IDs and cannot read Nuvio's private
 
 After deployment, test these example routes in a browser:
 
-- `/stream/movie/tmdb:238.json` – returns Videasy.org and Videasy.ws options.
+- `/stream/movie/tmdb:238.json` – returns the Videasy.ws option.
 - `/stream/series/tmdb:1399:1:1.json` – returns the Videasy.ws episode option.
 - `/stream/movie/dm_x73humo.json` – retains the Dailymotion page option.
 
@@ -67,7 +67,7 @@ For a real Nuvio test, open a title whose Nuvio ID is TMDB-prefixed and check wh
 - Dailymotion search depends on its public API and searchable catalogue.
 - Videasy.org currently has a movie URL only, based on the supplied embed snippet.
 - Videasy.ws has documented movie and TV episode URL patterns.
-- Both Videasy entries are external player pages. Direct in-app playback is not guaranteed.
+- Videasy.ws is an external player page. Direct in-app playback is not guaranteed.
 - IMDb-to-TMDB ID conversion is not implemented.
 - Nuvio compatibility must be tested on the user's installed version.
 
