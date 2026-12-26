@@ -1,10 +1,15 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.2.0";
+const ADDON_VERSION = "0.3.0";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion Search",
-  description: "Search public Dailymotion videos with episode matching and cleaner ordering. Playback opens the official Dailymotion page.",
-  resources: ["catalog", "meta", "stream"], types: ["movie"], idPrefixes: ["dm_"],
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy",
+  description: "Search Dailymotion videos and offer Videasy player links for Nuvio titles with TMDB IDs.",
+  resources: [
+    "catalog",
+    { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
+    { name: "stream", types: ["movie", "series"], idPrefixes: ["dm_", "tmdb:"] }
+  ],
+  types: ["movie", "series"],
   catalogs: [{ type: "movie", id: "dailymotion-search", name: "Dailymotion", extra: [{ name: "search", isRequired: true }] }],
   behaviorHints: { configurable: false, configurationRequired: false }
 };
@@ -144,11 +149,58 @@ async function handleMeta(id) {
   if (!videoId) return json({ meta: null }, 400);
   return json({ meta: toMeta(await getVideo(videoId)) });
 }
-function handleStream(id) {
-  const videoId = videoIdFromMetaId(id);
-  if (!videoId) return json({ streams: [] }, 400);
-  return json({ streams: [{ name: "Dailymotion", title: "Open official Dailymotion page",
-    externalUrl: "https://www.dailymotion.com/video/" + encodeURIComponent(videoId) }] });
+function decodePathId(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+function parseTmdbStreamId(type, rawId) {
+  const id = decodePathId(rawId);
+  // Nuvio movie IDs use "tmdb:12345"; series episodes use "tmdb:12345:1:2".
+  const parts = id.split(":");
+  if (parts[0] !== "tmdb") return null;
+  if (type === "movie" && parts.length === 2 && /^\\d+$/.test(parts[1])) {
+    return { tmdbId: parts[1] };
+  }
+  if (type === "series" && parts.length === 4 &&
+      /^\\d+$/.test(parts[1]) && /^\\d+$/.test(parts[2]) && /^\\d+$/.test(parts[3])) {
+    return { tmdbId: parts[1], season: Number(parts[2]), episode: Number(parts[3]) };
+  }
+  return null;
+}
+function handleStream(type, rawId) {
+  const id = decodePathId(rawId);
+  if (type === "movie" && id.startsWith("dm_")) {
+    const videoId = videoIdFromMetaId(id);
+    if (!videoId) return json({ streams: [] });
+    return json({ streams: [{
+      name: "Dailymotion",
+      title: "Open official Dailymotion page",
+      externalUrl: "https://www.dailymotion.com/video/" + encodeURIComponent(videoId)
+    }] });
+  }
+
+  const tmdb = parseTmdbStreamId(type, id);
+  if (!tmdb) return json({ streams: [] });
+
+  const streams = [];
+  if (type === "movie") {
+    // Movie URL pattern is taken from the user's supplied Videasy.org embed example.
+    streams.push({
+      name: "Videasy.org",
+      title: "Open Videasy.org player",
+      externalUrl: "https://player.videasy.org/movie/" + tmdb.tmdbId
+    });
+  }
+
+  // Videasy.ws documents this embed URL pattern for movies and TV episodes.
+  const wsPath = type === "movie"
+    ? "/embed/movie/" + tmdb.tmdbId
+    : "/embed/tv/" + tmdb.tmdbId + "/" + tmdb.season + "/" + tmdb.episode;
+  streams.push({
+    name: "Videasy.ws",
+    title: type === "movie" ? "Open Videasy.ws player" : "Open Videasy.ws episode player",
+    externalUrl: "https://player.videasy.ws" + wsPath
+  });
+  return json({ streams });
 }
 export default {
   async fetch(request) {
@@ -164,8 +216,8 @@ export default {
           /^\/catalog\/movie\/dailymotion-search\/.+\.json$/.test(path)) return await handleCatalog(url, path);
       const meta = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
       if (meta) return await handleMeta(meta[1]);
-      const stream = path.match(/^\/stream\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
-      if (stream) return handleStream(stream[1]);
+      const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
+      if (stream) return handleStream(stream[1], stream[2]);
       if (path === "/" || path === "") return json({ name: "Dailymotion Search", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
