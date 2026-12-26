@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.0";
+const ADDON_VERSION = "0.3.1";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy",
-  description: "Search Dailymotion videos and offer Videasy player links for Nuvio titles with TMDB IDs.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws",
+  description: "Search Dailymotion videos and offer Videasy.ws player links for Nuvio titles.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -192,15 +192,6 @@ function handleStream(type, rawId) {
   if (!player) return json({ streams: [] });
 
   const streams = [];
-  if (type === "movie" && player.tmdbId) {
-    // Movie URL pattern is taken from the user's supplied Videasy.org embed example.
-    streams.push({
-      name: "Videasy.org",
-      title: "Open Videasy.org player",
-      externalUrl: "https://player.videasy.org/movie/" + player.tmdbId
-    });
-  }
-
   // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
     ? "/embed/movie/" + player.playerId
@@ -228,7 +219,7 @@ export default {
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
       if (stream) return handleStream(stream[1], stream[2]);
-      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy", version: ADDON_VERSION,
+      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
     } catch (error) {
