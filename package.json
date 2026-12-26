@@ -1,8 +1,8 @@
 {
   "name": "dailymotion-nuvio-addon",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "A Stremio-compatible Dailymotion search add-on prototype for Nuvio.",
+  "description": "A Nuvio add-on with Dailymotion search and Videasy player links.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
