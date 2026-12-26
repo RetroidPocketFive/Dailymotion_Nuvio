@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.5";
+const ADDON_VERSION = "0.3.6";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave",
-  description: "Search Dailymotion videos and offer Videasy.ws, BingeAPI and EmbedWave player links for Nuvio titles.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa",
+  description: "Search Dailymotion videos and offer Videasy.ws, BingeAPI, EmbedWave and Nexa player links for Nuvio titles.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -244,6 +244,19 @@ function handleStream(type, rawId, origin) {
     externalUrl: "https://bingeapi.st" + bingePath
   });
 
+  // Nexa uses TMDB-based watch routes for movies and TV episodes.
+  // Keep this source isolated: only add it when Nuvio supplies a TMDB ID.
+  if (player.tmdbId) {
+    const nexaPath = type === "movie"
+      ? "/watch/tmdb-movie/" + player.tmdbId
+      : "/watch/tmdb-tv/" + player.tmdbId + "/s" + player.season + "-e" + player.episode;
+    streams.push({
+      name: "Nexa",
+      title: type === "movie" ? "Open Nexa player" : "Open Nexa episode player",
+      externalUrl: "https://nexa.mov" + nexaPath
+    });
+  }
+
   // EmbedWave accepts TMDB IDs. For IMDb IDs, use an isolated Worker redirect
   // that resolves the ID only when the user opens the EmbedWave source.
   const embedWavePath = player.tmdbId
@@ -290,7 +303,7 @@ export default {
       const embedWaveSeries = path.match(/^\/embedwave\/series\/(tt\d{7,10})\/(\d+)\/(\d+)$/);
       if (embedWaveSeries) return await handleEmbedWaveRedirect("series", embedWaveSeries[1], embedWaveSeries[2], embedWaveSeries[3]);
       if (stream) return handleStream(stream[1], stream[2], url.origin);
-      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave", version: ADDON_VERSION,
+      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
     } catch (error) {
