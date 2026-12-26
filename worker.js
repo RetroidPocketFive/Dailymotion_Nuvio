@@ -157,11 +157,11 @@ function parseTmdbStreamId(type, rawId) {
   // Nuvio movie IDs use "tmdb:12345"; series episodes use "tmdb:12345:1:2".
   const parts = id.split(":");
   if (parts[0] !== "tmdb") return null;
-  if (type === "movie" && parts.length === 2 && /^\\d+$/.test(parts[1])) {
+  if (type === "movie" && parts.length === 2 && /^\d+$/.test(parts[1])) {
     return { tmdbId: parts[1] };
   }
   if (type === "series" && parts.length === 4 &&
-      /^\\d+$/.test(parts[1]) && /^\\d+$/.test(parts[2]) && /^\\d+$/.test(parts[3])) {
+      /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2]) && /^\d+$/.test(parts[3])) {
     return { tmdbId: parts[1], season: Number(parts[2]), episode: Number(parts[3]) };
   }
   return null;
@@ -218,7 +218,7 @@ export default {
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
       if (stream) return handleStream(stream[1], stream[2]);
-      if (path === "/" || path === "") return json({ name: "Dailymotion Search", version: ADDON_VERSION,
+      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
     } catch (error) {
