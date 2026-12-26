@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.1";
+const ADDON_VERSION = "0.3.2";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws",
-  description: "Search Dailymotion videos and offer Videasy.ws player links for Nuvio titles.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI",
+  description: "Search Dailymotion videos and offer Videasy.ws and BingeAPI player links for Nuvio titles.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -192,7 +192,7 @@ function handleStream(type, rawId) {
   if (!player) return json({ streams: [] });
 
   const streams = [];
-  // Videasy.ws documents this embed URL pattern for movies and TV episodes.
+  // BingeAPI documents TMDB and IMDb IDs for movies and TV episodes.\n  const bingePath = type === "movie"\n    ? "/embed/movie/" + player.playerId\n    : "/embed/tv/" + player.playerId + "/" + player.season + "/" + player.episode;\n  streams.push({\n    name: "BingeAPI",\n    title: type === "movie" ? "Open BingeAPI player" : "Open BingeAPI episode player",\n    externalUrl: "https://bingeapi.st" + bingePath\n  });\n\n  // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
     ? "/embed/movie/" + player.playerId
     : "/embed/tv/" + player.playerId + "/" + player.season + "/" + player.episode;
@@ -219,7 +219,7 @@ export default {
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
       if (stream) return handleStream(stream[1], stream[2]);
-      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws", version: ADDON_VERSION,
+      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
     } catch (error) {
