@@ -285,9 +285,9 @@ export default {
       const meta = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
-      const embedWaveMovie = path.match(/^\\/embedwave\\/movie\\/(tt\\d{7,10})$/);
+      const embedWaveMovie = path.match(/^\/embedwave\/movie\/(tt\d{7,10})$/);
       if (embedWaveMovie) return await handleEmbedWaveRedirect("movie", embedWaveMovie[1]);
-      const embedWaveSeries = path.match(/^\\/embedwave\\/series\\/(tt\\d{7,10})\\/(\\d+)\\/(\\d+)$/);
+      const embedWaveSeries = path.match(/^\/embedwave\/series\/(tt\d{7,10})\/(\d+)\/(\d+)$/);
       if (embedWaveSeries) return await handleEmbedWaveRedirect("series", embedWaveSeries[1], embedWaveSeries[2], embedWaveSeries[3]);
       if (stream) return handleStream(stream[1], stream[2], url.origin);
       if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave", version: ADDON_VERSION,
