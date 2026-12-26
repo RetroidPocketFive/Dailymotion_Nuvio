@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.4.1";
+const ADDON_VERSION = "0.4.2";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx + PonTv",
-  description: "Search Dailymotion videos and offer external movie links for Videasy.ws, BingeAPI, EmbedWave, Nexa, Watched.cx and PonTv.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx + PonTv + MovieLair",
+  description: "Search Dailymotion videos and offer external movie links for Videasy.ws, BingeAPI, EmbedWave, Nexa, Watched.cx, PonTv and MovieLair.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -286,6 +286,18 @@ function handleStream(type, rawId, origin) {
     });
   }
 
+  // MovieLair public movie-page pattern verified at /movie/{TMDB_ID}/.
+  // For IMDb-only IDs, resolve to TMDB when the user opens the source.
+  if (type === "movie") {
+    streams.push({
+      name: "MovieLair",
+      title: "Open MovieLair movie page",
+      externalUrl: player.tmdbId
+        ? "https://movielair.xin/movie/" + player.tmdbId + "/"
+        : origin + "/movielair/movie/" + player.playerId
+    });
+  }
+
   // PonTv public movie-page pattern confirmed with /movies/{TMDB_ID}.
   // Always list it for movies; resolve IMDb-only IDs when the user opens the source.
   if (type === "movie") {
@@ -329,6 +341,12 @@ export default {
         const tmdbId = await resolveTmdbIdFromImdb(watchedMovie[1], "movie");
         if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for Watched.cx.", { status: 404 });
         return Response.redirect("https://watched.cx/movie/" + tmdbId, 302);
+      }
+      const movielairMovie = path.match(/^\/movielair\/movie\/(tt\d{7,10})$/);
+      if (movielairMovie) {
+        const tmdbId = await resolveTmdbIdFromImdb(movielairMovie[1], "movie");
+        if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for MovieLair.", { status: 404 });
+        return Response.redirect("https://movielair.xin/movie/" + tmdbId + "/", 302);
       }
       const pontvMovie = path.match(/^\/pontv\/movie\/(tt\d{7,10})$/);
       if (pontvMovie) {
