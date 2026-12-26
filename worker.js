@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.3";
+const ADDON_VERSION = "0.3.4";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI",
-  description: "Search Dailymotion videos and offer Videasy.ws and BingeAPI player links for Nuvio titles.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave",
+  description: "Search Dailymotion videos and offer Videasy.ws, BingeAPI and EmbedWave player links for Nuvio titles.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -202,6 +202,18 @@ function handleStream(type, rawId) {
     externalUrl: "https://bingeapi.st" + bingePath
   });
 
+  // EmbedWave documents TMDB IDs only for movies and TV episodes.
+  if (player.tmdbId) {
+    const embedWavePath = type === "movie"
+      ? "/embed/movie/" + player.tmdbId
+      : "/embed/tv/" + player.tmdbId + "/" + player.season + "/" + player.episode;
+    streams.push({
+      name: "EmbedWave",
+      title: type === "movie" ? "Open EmbedWave player" : "Open EmbedWave episode player",
+      externalUrl: "https://embedwave.cc" + embedWavePath
+    });
+  }
+
   // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
     ? "/embed/movie/" + player.playerId
@@ -229,7 +241,7 @@ export default {
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
       if (stream) return handleStream(stream[1], stream[2]);
-      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI", version: ADDON_VERSION,
+      if (path === "/" || path === "") return json({ name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave", version: ADDON_VERSION,
         status: "running", manifest: new URL("/manifest.json", url.origin).toString() });
       return json({ error: "Not found" }, 404);
     } catch (error) {
