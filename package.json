@@ -1,6 +1,6 @@
 {
   "name": "dailymotion-nuvio-addon",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "description": "A Nuvio add-on with Dailymotion search, Videasy.ws, BingeAPI and EmbedWave player links.",
   "scripts": {
