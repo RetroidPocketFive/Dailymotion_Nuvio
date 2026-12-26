@@ -179,7 +179,7 @@ function parsePlayerStreamId(type, rawId) {
 const tmdbLookupCache = new Map();
 
 async function resolveTmdbIdFromImdb(imdbId, type) {
-  if (!/^tt\\d{7,10}$/.test(imdbId)) return null;
+  if (!/^tt\d{7,10}$/.test(imdbId)) return null;
   const cacheKey = type + ":" + imdbId;
   if (tmdbLookupCache.has(cacheKey)) return tmdbLookupCache.get(cacheKey);
   const property = type === "movie" ? "P4947" : "P4983";
@@ -197,7 +197,7 @@ async function resolveTmdbIdFromImdb(imdbId, type) {
     const value = data && data.results && data.results.bindings &&
       data.results.bindings[0] && data.results.bindings[0].tmdbId &&
       data.results.bindings[0].tmdbId.value;
-    const tmdbId = typeof value === "string" && /^\\d+$/.test(value) ? value : null;
+    const tmdbId = typeof value === "string" && /^\d+$/.test(value) ? value : null;
     tmdbLookupCache.set(cacheKey, tmdbId);
     return tmdbId;
   } catch {
@@ -207,7 +207,7 @@ async function resolveTmdbIdFromImdb(imdbId, type) {
 
 async function handleEmbedWaveRedirect(type, rawId, season, episode) {
   const imdbId = decodePathId(rawId);
-  if (!/^tt\\d{7,10}$/.test(imdbId)) return new Response("Invalid IMDb ID", { status: 400 });
+  if (!/^tt\d{7,10}$/.test(imdbId)) return new Response("Invalid IMDb ID", { status: 400 });
   const tmdbId = await resolveTmdbIdFromImdb(imdbId, type);
   if (!tmdbId) return new Response("Could not resolve this IMDb ID to a TMDB ID. Try the TMDB version of this title.", {
     status: 404, headers: { "content-type": "text/plain; charset=utf-8" }
