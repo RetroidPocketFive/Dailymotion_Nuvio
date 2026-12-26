@@ -1,9 +1,9 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.9";
+const ADDON_VERSION = "0.4.0";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
-  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx",
-  description: "Search Dailymotion videos and offer Videasy.ws, BingeAPI, EmbedWave, Nexa and Watched.cx player links for Nuvio titles.",
+  id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx + PonTv",
+  description: "Search Dailymotion videos and offer external movie links for Videasy.ws, BingeAPI, EmbedWave, Nexa, Watched.cx and PonTv.",
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
@@ -283,6 +283,16 @@ function handleStream(type, rawId, origin) {
       externalUrl: player.tmdbId
         ? "https://watched.cx/movie/" + player.tmdbId
         : origin + "/watched/movie/" + player.playerId
+    });
+  }
+
+  // PonTv public movie-page pattern confirmed with /movies/{TMDB_ID}.
+  // Only link to the public title page; do not scrape its player or media URLs.
+  if (type === "movie" && player.tmdbId) {
+    streams.push({
+      name: "PonTv",
+      title: "Open PonTv movie page",
+      externalUrl: "https://pontv.to/movies/" + player.tmdbId
     });
   }
 
