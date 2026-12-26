@@ -1,5 +1,5 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.2";
+const ADDON_VERSION = "0.3.3";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
   id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI",
@@ -192,7 +192,17 @@ function handleStream(type, rawId) {
   if (!player) return json({ streams: [] });
 
   const streams = [];
-  // BingeAPI documents TMDB and IMDb IDs for movies and TV episodes.\n  const bingePath = type === "movie"\n    ? "/embed/movie/" + player.playerId\n    : "/embed/tv/" + player.playerId + "/" + player.season + "/" + player.episode;\n  streams.push({\n    name: "BingeAPI",\n    title: type === "movie" ? "Open BingeAPI player" : "Open BingeAPI episode player",\n    externalUrl: "https://bingeapi.st" + bingePath\n  });\n\n  // Videasy.ws documents this embed URL pattern for movies and TV episodes.
+  // BingeAPI documents TMDB and IMDb IDs for movies and TV episodes.
+  const bingePath = type === "movie"
+    ? "/embed/movie/" + player.playerId
+    : "/embed/tv/" + player.playerId + "/" + player.season + "/" + player.episode;
+  streams.push({
+    name: "BingeAPI",
+    title: type === "movie" ? "Open BingeAPI player" : "Open BingeAPI episode player",
+    externalUrl: "https://bingeapi.st" + bingePath
+  });
+
+  // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
     ? "/embed/movie/" + player.playerId
     : "/embed/tv/" + player.playerId + "/" + player.season + "/" + player.episode;
