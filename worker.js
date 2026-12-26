@@ -7,7 +7,7 @@ const MANIFEST = {
   resources: [
     "catalog",
     { name: "meta", types: ["movie"], idPrefixes: ["dm_"] },
-    { name: "stream", types: ["movie", "series"], idPrefixes: ["dm_", "tmdb:"] }
+    { name: "stream", types: ["movie", "series"], idPrefixes: ["dm_", "tmdb:", "tt"] }
   ],
   types: ["movie", "series"],
   catalogs: [{ type: "movie", id: "dailymotion-search", name: "Dailymotion", extra: [{ name: "search", isRequired: true }] }],
@@ -152,17 +152,27 @@ async function handleMeta(id) {
 function decodePathId(value) {
   try { return decodeURIComponent(value); } catch { return value; }
 }
-function parseTmdbStreamId(type, rawId) {
+function parsePlayerStreamId(type, rawId) {
   const id = decodePathId(rawId);
-  // Nuvio movie IDs use "tmdb:12345"; series episodes use "tmdb:12345:1:2".
+  // Nuvio can pass TMDB IDs as "tmdb:12345" and episode IDs as
+  // "tmdb:12345:1:2". Videasy.ws also documents IMDb IDs (tt...).
   const parts = id.split(":");
-  if (parts[0] !== "tmdb") return null;
-  if (type === "movie" && parts.length === 2 && /^\d+$/.test(parts[1])) {
-    return { tmdbId: parts[1] };
+  if (parts[0] === "tmdb") {
+    if (type === "movie" && parts.length === 2 && /^\d+$/.test(parts[1])) {
+      return { playerId: parts[1], tmdbId: parts[1] };
+    }
+    if (type === "series" && parts.length === 4 &&
+        /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2]) && /^\d+$/.test(parts[3])) {
+      return { playerId: parts[1], tmdbId: parts[1], season: Number(parts[2]), episode: Number(parts[3]) };
+    }
+    return null;
   }
-  if (type === "series" && parts.length === 4 &&
-      /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2]) && /^\d+$/.test(parts[3])) {
-    return { tmdbId: parts[1], season: Number(parts[2]), episode: Number(parts[3]) };
+  if (/^tt\d{7,10}$/.test(id) && type === "movie") {
+    return { playerId: id, tmdbId: null };
+  }
+  const episode = id.match(/^(tt\d{7,10}):(\d+):(\d+)$/);
+  if (episode && type === "series") {
+    return { playerId: episode[1], tmdbId: null, season: Number(episode[2]), episode: Number(episode[3]) };
   }
   return null;
 }
@@ -178,23 +188,23 @@ function handleStream(type, rawId) {
     }] });
   }
 
-  const tmdb = parseTmdbStreamId(type, id);
-  if (!tmdb) return json({ streams: [] });
+  const player = parsePlayerStreamId(type, id);
+  if (!player) return json({ streams: [] });
 
   const streams = [];
-  if (type === "movie") {
+  if (type === "movie" && player.tmdbId) {
     // Movie URL pattern is taken from the user's supplied Videasy.org embed example.
     streams.push({
       name: "Videasy.org",
       title: "Open Videasy.org player",
-      externalUrl: "https://player.videasy.org/movie/" + tmdb.tmdbId
+      externalUrl: "https://player.videasy.org/movie/" + player.tmdbId
     });
   }
 
   // Videasy.ws documents this embed URL pattern for movies and TV episodes.
   const wsPath = type === "movie"
-    ? "/embed/movie/" + tmdb.tmdbId
-    : "/embed/tv/" + tmdb.tmdbId + "/" + tmdb.season + "/" + tmdb.episode;
+    ? "/embed/movie/" + player.playerId
+    : "/embed/tv/" + player.playerId + "/" + player.season + "/" + player.episode;
   streams.push({
     name: "Videasy.ws",
     title: type === "movie" ? "Open Videasy.ws player" : "Open Videasy.ws episode player",
