@@ -1,8 +1,8 @@
 {
   "name": "dailymotion-nuvio-addon",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "private": true,
-  "description": "A Nuvio add-on with Dailymotion search, Videasy.ws, BingeAPI and EmbedWave player links.",
+  "description": "A Nuvio add-on with Dailymotion search, Videasy.ws, BingeAPI, EmbedWave, Nexa and Watched.cx player links.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
