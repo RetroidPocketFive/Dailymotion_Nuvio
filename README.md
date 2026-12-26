@@ -1,23 +1,24 @@
-# Dailymotion Nuvio Add-on
+# Dailymotion + Videasy Nuvio Add-on
 
-An independent prototype for searching public Dailymotion videos from Nuvio using the Stremio-compatible add-on protocol.
+An independent Nuvio add-on that keeps the Dailymotion search catalogue and adds Videasy player choices for titles whose Nuvio stream request includes a TMDB ID.
 
 ## Current milestone
 
-**Version 0.1 – search prototype**
+**Version 0.3.0 – Dailymotion + Videasy player links**
 
-- Provides a searchable Dailymotion catalogue.
-- Returns video titles, thumbnails, descriptions, uploader names, duration and view counts where available.
-- Provides metadata for individual results.
-- Returns an **external Dailymotion page link** for each result.
+- Dailymotion catalogue search, metadata and official-page fallback remain available.
+- For TMDB movie IDs, the add-on returns separate Videasy.org and Videasy.ws player choices.
+- For TMDB series episode IDs, the add-on returns the documented Videasy.ws episode player choice.
+- The add-on does not extract direct media files, bypass DRM, or defeat access controls.
 
-This first version does not extract direct media streams or bypass Dailymotion restrictions. Playback inside Nuvio is not yet confirmed; the external link is a safe fallback.
+## Player URL formats
 
-## Project files
+| Provider | Movie | TV episode |
+| --- | --- | --- |
+| Videasy.org | `https://player.videasy.org/movie/{TMDB_ID}` | Not added; no verified TV URL format |
+| Videasy.ws | `https://player.videasy.ws/embed/movie/{TMDB_ID}` | `https://player.videasy.ws/embed/tv/{TMDB_ID}/{SEASON}/{EPISODE}` |
 
-- `worker.js` – Cloudflare Worker implementing the add-on endpoints.
-- `wrangler.toml` – Cloudflare Worker configuration.
-- `package.json` – local development scripts.
+The Videasy.org movie path follows the embed example supplied for this project. The Videasy.ws paths follow its published documentation. These are external player pages, not direct video streams.
 
 ## Add-on endpoints
 
@@ -27,34 +28,54 @@ After deployment, the manifest is:
 https://YOUR-WORKER.workers.dev/manifest.json
 ```
 
-The add-on implements:
+Implemented endpoints:
 
 - `/manifest.json`
 - `/catalog/movie/dailymotion-search.json?search=This%20Country`
 - `/meta/movie/dm_VIDEO_ID.json`
 - `/stream/movie/dm_VIDEO_ID.json`
+- `/stream/movie/tmdb:TMDB_ID.json`
+- `/stream/series/tmdb:TMDB_ID:SEASON:EPISODE.json`
+
+Nuvio URL-encodes colons in IDs; the Worker decodes them before parsing.
+
+## Nuvio ID requirements
+
+Nuvio's add-on protocol sends the media ID in the stream request. This version handles TMDB IDs in the form `tmdb:12345` for movies and `tmdb:12345:1:2` for a series episode.
+
+If the title is requested using only an IMDb ID such as `tt0068646`, this version does not yet convert that IMDb ID to a TMDB ID. The add-on cannot read Nuvio's private metadata cache or reuse its configured TMDB API key.
+
+## Testing
+
+After deployment, test these example routes in a browser:
+
+- `/stream/movie/tmdb:238.json` – returns Videasy.org and Videasy.ws options.
+- `/stream/series/tmdb:1399:1:1.json` – returns the Videasy.ws episode option.
+- `/stream/movie/dm_x73humo.json` – retains the Dailymotion page option.
+
+For a real Nuvio test, open a title whose Nuvio ID is TMDB-prefixed and check whether both player options appear. Nuvio's handling of external player pages depends on the installed app version; this must be verified in the app.
 
 ## Deploy using an Android phone
 
-1. Sign in to Cloudflare and create a Workers application.
-2. Choose the option to create a Worker from an existing GitHub repository, if offered, and select this repository. If Git integration is unavailable, create a Worker and paste the contents of `worker.js` into its editor.
-3. Deploy the Worker.
-4. Open the deployed `/manifest.json` URL in your browser. It should show the add-on manifest.
-5. Once Nuvio's add-on installer is confirmed to accept Stremio manifest URLs, try adding that manifest URL.
+1. Deploy the Worker from this repository or paste `worker.js` into the Cloudflare Worker editor.
+2. Open the deployed `/manifest.json` URL and confirm the version.
+3. In Nuvio, refresh or remove and re-add the add-on if it has cached the old manifest.
+4. Open a TMDB-ID title and check the available source list.
 
-Cloudflare's dashboard labels can change. No API key is currently configured in this prototype.
+## Limitations
 
-## Important limitations
+- Dailymotion search depends on its public API and searchable catalogue.
+- Videasy.org currently has a movie URL only, based on the supplied embed snippet.
+- Videasy.ws has documented movie and TV episode URL patterns.
+- Both Videasy entries are external player pages. Direct in-app playback is not guaranteed.
+- IMDb-to-TMDB ID conversion is not implemented.
+- Nuvio compatibility must be tested on the user's installed version.
 
-- Dailymotion's public API availability and response format can change. The search endpoint must be tested after deployment.
-- Results depend on what Dailymotion makes publicly searchable and available in your region.
-- Some videos may be private, removed, age-restricted or region-restricted.
-- The prototype does not download videos, bypass DRM, or defeat access controls.
-- Nuvio 1.0.1 (160) compatibility and in-app playback have not yet been verified.
+## Project files
 
-## Test search terms
-
-Start with `This Country`, then try a specific episode title. Check that results appear and open the correct Dailymotion page.
+- `worker.js` – Cloudflare Worker and add-on endpoints.
+- `wrangler.toml` – Cloudflare Worker configuration.
+- `package.json` – local development scripts.
 
 ## Licence
 
