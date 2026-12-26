@@ -1,5 +1,5 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.3.8";
+const ADDON_VERSION = "0.3.9";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
   id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx",
@@ -275,12 +275,14 @@ function handleStream(type, rawId, origin) {
   });
 
   // Watched.cx movie page pattern verified from its public movie URL.
-  // Only add this for TMDB IDs; the movie route is verified, TV route is not.
-  if (type === "movie" && player.tmdbId) {
+  // For IMDb-only IDs, resolve to TMDB when the user opens the source.
+  if (type === "movie") {
     streams.push({
       name: "Watched.cx",
       title: "Open Watched.cx movie page",
-      externalUrl: "https://watched.cx/movie/" + player.tmdbId
+      externalUrl: player.tmdbId
+        ? "https://watched.cx/movie/" + player.tmdbId
+        : origin + "/watched/movie/" + player.playerId
     });
   }
 
@@ -310,6 +312,12 @@ export default {
       const meta = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
+      const watchedMovie = path.match(/^\/watched\/movie\/(tt\d{7,10})$/);
+      if (watchedMovie) {
+        const tmdbId = await resolveTmdbIdFromImdb(watchedMovie[1], "movie");
+        if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for Watched.cx.", { status: 404 });
+        return Response.redirect("https://watched.cx/movie/" + tmdbId, 302);
+      }
       const embedWaveMovie = path.match(/^\/embedwave\/movie\/(tt\d{7,10})$/);
       if (embedWaveMovie) return await handleEmbedWaveRedirect("movie", embedWaveMovie[1]);
       const embedWaveSeries = path.match(/^\/embedwave\/series\/(tt\d{7,10})\/(\d+)\/(\d+)$/);
