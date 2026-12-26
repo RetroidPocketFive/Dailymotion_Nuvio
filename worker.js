@@ -1,5 +1,5 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.4.0";
+const ADDON_VERSION = "0.4.1";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
   id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx + PonTv",
@@ -287,12 +287,14 @@ function handleStream(type, rawId, origin) {
   }
 
   // PonTv public movie-page pattern confirmed with /movies/{TMDB_ID}.
-  // Only link to the public title page; do not scrape its player or media URLs.
-  if (type === "movie" && player.tmdbId) {
+  // Always list it for movies; resolve IMDb-only IDs when the user opens the source.
+  if (type === "movie") {
     streams.push({
       name: "PonTv",
       title: "Open PonTv movie page",
-      externalUrl: "https://pontv.to/movies/" + player.tmdbId
+      externalUrl: player.tmdbId
+        ? "https://pontv.to/movies/" + player.tmdbId
+        : origin + "/pontv/movie/" + player.playerId
     });
   }
 
@@ -327,6 +329,12 @@ export default {
         const tmdbId = await resolveTmdbIdFromImdb(watchedMovie[1], "movie");
         if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for Watched.cx.", { status: 404 });
         return Response.redirect("https://watched.cx/movie/" + tmdbId, 302);
+      }
+      const pontvMovie = path.match(/^\/pontv\/movie\/(tt\d{7,10})$/);
+      if (pontvMovie) {
+        const tmdbId = await resolveTmdbIdFromImdb(pontvMovie[1], "movie");
+        if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for PonTv.", { status: 404 });
+        return Response.redirect("https://pontv.to/movies/" + tmdbId, 302);
       }
       const embedWaveMovie = path.match(/^\/embedwave\/movie\/(tt\d{7,10})$/);
       if (embedWaveMovie) return await handleEmbedWaveRedirect("movie", embedWaveMovie[1]);
