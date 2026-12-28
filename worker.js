@@ -1,5 +1,5 @@
 const ADDON_ID = "community.dailymotion.nuvio";
-const ADDON_VERSION = "0.4.3";
+const ADDON_VERSION = "0.4.4";
 const API_BASE = "https://api.dailymotion.com";
 const MANIFEST = {
   id: ADDON_ID, version: ADDON_VERSION, name: "Dailymotion + Videasy.ws + BingeAPI + EmbedWave + Nexa + Watched.cx + PonTv + MovieLair + 1Waves",
@@ -207,14 +207,14 @@ async function resolveTmdbIdFromImdb(imdbId, type) {
 
 
 async function resolveTmdbTitleFromWikidata(tmdbId) {
-  if (!/^\\d+$/.test(tmdbId)) return null;
+  if (!/^\d+$/.test(tmdbId)) return null;
   const query = 'SELECT ?title WHERE { ?item wdt:P4947 "' + tmdbId + '" . ?item rdfs:label ?title . FILTER(LANG(?title) = "en") } LIMIT 1';
   const endpoint = new URL("https://query.wikidata.org/sparql");
   endpoint.searchParams.set("query", query);
   endpoint.searchParams.set("format", "json");
   try {
     const response = await fetch(endpoint, {
-      headers: { accept: "application/sparql-results+json", "user-agent": "DailymotionNuvioAddon/0.4.3" },
+      headers: { accept: "application/sparql-results+json", "user-agent": "DailymotionNuvioAddon/0.4.4" },
       signal: AbortSignal.timeout(4500)
     });
     if (!response.ok) return null;
@@ -228,7 +228,7 @@ async function resolveTmdbTitleFromWikidata(tmdbId) {
   }
 }
 function oneWavesSlug(title) {
-  return normalizeTitle(title).replace(/\\s+/g, "-");
+  return normalizeTitle(title).replace(/\s+/g, "-");
 }
 
 async function handleEmbedWaveRedirect(type, rawId, season, episode) {
@@ -372,6 +372,18 @@ export default {
       const meta = path.match(/^\/meta\/movie\/(dm_[a-zA-Z0-9]+)\.json$/);
       if (meta) return await handleMeta(meta[1]);
       const stream = path.match(/^\/stream\/(movie|series)\/(.+)\.json$/);
+      const oneWavesMovie = path.match(/^\/1waves\/movie\/(tt\d{7,10}|\d+)$/);
+      if (oneWavesMovie) {
+        const requestedId = oneWavesMovie[1];
+        const tmdbId = /^tt/.test(requestedId)
+          ? await resolveTmdbIdFromImdb(requestedId, "movie")
+          : requestedId;
+        if (!tmdbId) return new Response("Could not resolve IMDb ID to TMDB ID for 1Waves.", { status: 404 });
+        const title = await resolveTmdbTitleFromWikidata(tmdbId);
+        const slug = title ? oneWavesSlug(title) : "";
+        if (!slug) return new Response("Could not resolve the 1Waves title slug. Try searching on the 1Waves website.", { status: 404 });
+        return Response.redirect("https://www.1waves.gd/movies/" + tmdbId + "-" + slug + "/", 302);
+      }
       const watchedMovie = path.match(/^\/watched\/movie\/(tt\d{7,10})$/);
       if (watchedMovie) {
         const tmdbId = await resolveTmdbIdFromImdb(watchedMovie[1], "movie");
